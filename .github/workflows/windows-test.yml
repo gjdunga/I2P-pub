@@ -53,7 +53,7 @@ jobs:
           install: >-
             base-devel git perl gnupg openssl
             mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-boost mingw-w64-ucrt-x86_64-miniupnpc
-            mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-osslsigncode
+            mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-osslsigncode mingw-w64-ucrt-x86_64-ca-certificates
       # GnuPG for Windows is the GnuPG part of Gpg4win 5: the same gpg.exe, installed to the same folder, and the
       # only part sign-i2pd.sh uses. Its silent installer has stopped on an "Error" dialog on this machine (the full
       # Gpg4win 5.1.2 installer hung inside the same step). If it hangs again, this prints the dialog's text, then

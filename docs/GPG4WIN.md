@@ -22,8 +22,10 @@ Gpg4win is a Windows installer (GnuPG, Kleopatra, GpgEX). `scripts/sign-i2pd.sh`
 In PowerShell:
 
 ```powershell
-winget install --id GnuPG.Gpg4win --exact
+winget install --id GnuPG.Gpg4win --exact --interactive
 ```
+
+`--interactive` shows the installer's own window, so a question it asks cannot leave it waiting unseen. The native prompt installs it this way.
 
 Or download it from https://gpg4win.org. Default locations of `gpg.exe`:
 

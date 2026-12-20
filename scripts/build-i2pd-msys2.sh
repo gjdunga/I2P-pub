@@ -7,6 +7,7 @@
 # Usage, in the MSYS2 UCRT64 terminal: build-i2pd-msys2.sh [build-root]   (default: ~/i2pd-build)
 # Needs: pacman -S --needed base-devel git perl gnupg mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-boost \
 #        mingw-w64-ucrt-x86_64-miniupnpc mingw-w64-ucrt-x86_64-zlib
+# (sign-i2pd.sh also needs openssl, mingw-w64-ucrt-x86_64-osslsigncode and mingw-w64-ucrt-x86_64-ca-certificates)
 set -euo pipefail
 
 die() { echo "FAILED: $*" >&2; exit 1; }

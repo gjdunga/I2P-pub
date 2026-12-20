@@ -26,7 +26,7 @@ Both produce a 64-bit (x86-64) Windows exe, statically linked, with ASLR, DEP an
 | [scripts/build-i2pd-msys2.sh](scripts/build-i2pd-msys2.sh) | Native build in MSYS2 UCRT64. Checks the i2pd tag signature and the OpenSSL release signature; checks the exe is static and hardened; writes `BUILDINFO.txt` with the MSYS2 package versions. |
 | [scripts/build-i2pd-win64.sh](scripts/build-i2pd-win64.sh) | Cross build in WSL Ubuntu. Checks the i2pd tag signature, the OpenSSL release signature and the Boost checksum against pinned values; checks the exe is static and hardened. |
 | [scripts/sign-i2pd.sh](scripts/sign-i2pd.sh) | Runs in either environment: Authenticode (self-signed certificate, osslsigncode), then a detached OpenPGP signature through Gpg4win's `gpg.exe`. Checks everything before it touches the exe. |
-| [PROMPT-NATIVE.md](PROMPT-NATIVE.md), [PROMPT.md](PROMPT.md) | Prompts for Claude Code: build, stage in a Windows folder, have you sign, verify, report. |
+| [PROMPT-NATIVE.md](PROMPT-NATIVE.md), [PROMPT.md](PROMPT.md) | Prompts for Claude Code: build, stage in a Windows folder, have you sign, verify, report. The native one starts from a clean PC and installs MSYS2, Gpg4win and all packages. |
 | [docs/GPG4WIN.md](docs/GPG4WIN.md) | Gpg4win setup: install, put only the signing subkey into Kleopatra, verify, troubleshoot. |
 | [docs/REVIEW.md](docs/REVIEW.md) | Review of the i2pd 3.0.0 source, the official installer and its 64-bit binary. |
 | [docs/TESTING.md](docs/TESTING.md) | What was tested, how, and what still needs your machine. |
@@ -44,18 +44,16 @@ Secrets stay in two places: the Authenticode key (encrypted; `%USERPROFILE%\code
 
 ## Quick start, native route
 
-One-time: install Gpg4win and import the signing subkey into Kleopatra ([docs/GPG4WIN.md](docs/GPG4WIN.md)), and install MSYS2 (`winget install --id MSYS2.MSYS2 -e`, or from msys2.org).
+With Claude Code on Windows, from a clean PC: follow [PROMPT-NATIVE.md](PROMPT-NATIVE.md). You install Claude Code; the prompt installs MSYS2, Gpg4win and the MSYS2 packages with winget and pacman, clones this repository, builds, and verifies after you sign. Importing the signing subkey into Kleopatra stays your step ([docs/GPG4WIN.md](docs/GPG4WIN.md)).
 
-With Claude Code on Windows: paste the part of [PROMPT-NATIVE.md](PROMPT-NATIVE.md) below its line.
-
-By hand, in the "MSYS2 UCRT64" terminal:
+By hand: install Gpg4win and import the signing subkey into Kleopatra ([docs/GPG4WIN.md](docs/GPG4WIN.md)), install MSYS2 (`winget install --id MSYS2.MSYS2 -e`, or from msys2.org), then in the "MSYS2 UCRT64" terminal:
 
 ```bash
 pacman -Syu
 ```
 
 ```bash
-pacman -S --needed base-devel git perl gnupg openssl mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-boost mingw-w64-ucrt-x86_64-miniupnpc mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-osslsigncode
+pacman -S --needed base-devel git perl gnupg openssl mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-boost mingw-w64-ucrt-x86_64-miniupnpc mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-osslsigncode mingw-w64-ucrt-x86_64-ca-certificates
 ```
 
 ```bash

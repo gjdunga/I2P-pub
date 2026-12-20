@@ -35,12 +35,14 @@ if [ -n "${MSYSTEM:-}" ] && command -v cygpath >/dev/null; then
 	to_unix() { cygpath -u "$1"; }
 	READPASS="-"                        # osslsigncode for Windows reads the passphrase from stdin with "-"
 	DEFAULT_DIR="$(cygpath -u "$USERPROFILE")/codesign"   # MSYS2's chmod does not restrict NTFS access
+	TSA_CA="${MINGW_PREFIX:-/ucrt64}/etc/ssl/certs/ca-bundle.crt"   # from MSYS2's ca-certificates package
 elif command -v wslpath >/dev/null; then
 	PLATFORM="WSL"
 	to_win() { wslpath -w "$1"; }
 	to_unix() { wslpath -u "$1"; }
 	READPASS="/dev/stdin"               # Ubuntu's osslsigncode 2.8 does not know "-"
 	DEFAULT_DIR="$HOME/codesign"
+	TSA_CA="/etc/ssl/certs/ca-certificates.crt"                     # from Ubuntu's ca-certificates package
 else
 	die "run this in WSL or in the MSYS2 UCRT64 terminal"
 fi
@@ -59,6 +61,8 @@ echo "### Checks on $PLATFORM (the exe is not touched until all of them pass)"
 for c in osslsigncode openssl sha256sum; do
 	command -v "$c" >/dev/null || die "missing: $c"
 done
+# Public CA certificates, to check the timestamp authority's signature (osslsigncode for Windows has no default).
+[ -f "$TSA_CA" ] || die "missing $TSA_CA (install the ca-certificates package)"
 [[ "$GPG_SUBKEY" =~ ^([0-9A-F]{16}|[0-9A-F]{40})$ ]] || die "GPG_SUBKEY must be 16 or 40 hex digits: $GPG_SUBKEY"
 KID="${GPG_SUBKEY: -16}"
 
@@ -160,7 +164,7 @@ printf '%s\n' "$PASS" | osslsigncode sign -certs "$CRT" -key "$KEY" -readpass "$
 	-in "$EXE" -out "$EXE.signed" || { rm -f "$EXE.signed"; die "Authenticode signing failed; $EXE is unchanged."; }
 PASS=""
 mv -f "$EXE.signed" "$EXE"
-VERIFY="$(osslsigncode verify -CAfile "$CRT" -in "$EXE" 2>&1)" || { echo "$VERIFY" >&2; echo "Authenticode verification FAILED" >&2; exit 2; }
+VERIFY="$(osslsigncode verify -CAfile "$CRT" -TSA-CAfile "$TSA_CA" -in "$EXE" 2>&1)" || { echo "$VERIFY" >&2; echo "Authenticode verification FAILED" >&2; exit 2; }
 grep -E '^Signature verification: |^Timestamp Server Signature verification: |^Number of verified signatures: ' <<<"$VERIFY"
 echo "OK: Authenticode-signed $EXE"
 

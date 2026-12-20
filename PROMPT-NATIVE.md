@@ -56,7 +56,7 @@ Then wait until I say I am done.
 
 ## Step 6: verify
 Inside MSYS2, in the Windows folder (through its /c/... path):
-- `osslsigncode verify -CAfile "$(cygpath -u "$USERPROFILE")/codesign/codesign.crt" -in i2pd.exe` must show "Signature verification: ok".
+- `osslsigncode verify -CAfile "$(cygpath -u "$USERPROFILE")/codesign/codesign.crt" -TSA-CAfile /ucrt64/etc/ssl/certs/ca-bundle.crt -in i2pd.exe` must show "Signature verification: ok" and "Timestamp Server Signature verification: ok".
 - `sha256sum -c SHA256SUMS` must pass.
 - Independent OpenPGP check with MSYS2's gpg, not Gpg4win: make a throwaway GNUPGHOME with `mktemp -d`, import my public key from https://keys.openpgp.org/vks/v1/by-fingerprint/EAC0A2AE65CC6C9762DD6AF06877843761D5C6E6 (public key only) and confirm its primary fingerprint is EAC0A2AE65CC6C9762DD6AF06877843761D5C6E6. Then `gpg --status-fd 1 --verify i2pd.exe.asc i2pd.exe` must print a VALIDSIG line whose first fingerprint is 892D8AB13ADF68280CDE92B8649B8D10DC99F436 (the signing subkey) and whose last field is EAC0A2AE65CC6C9762DD6AF06877843761D5C6E6. Delete the throwaway folder afterwards.
 - From PowerShell: Get-FileHash of i2pd.exe must match SHA256SUMS, and codesign.cer (the public certificate, copied there by the script) must be in the folder.

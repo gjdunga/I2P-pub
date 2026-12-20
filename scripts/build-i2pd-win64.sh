@@ -23,6 +23,10 @@ OPENSSL_VER=3.5.10
 OPENSSL_SIGNER=C46ED3F2CBEFDA1FDAADA44264ED7B1DCCE71CB2  # OpenSSL release key
 BOOST_VER=1.92.0
 BOOST_SHA256=ea7b982002cc9dfbe59b0b217b206f470dc75f3de0bb2973d844118934d82411  # same pin as i2pd's CI
+# Where the built OpenSSL looks for openssl.cnf at run time. Left to Configure, it would be a path under this
+# build folder, which Windows resolves against the current drive (C:\home\...), a folder any local user can
+# create. OpenSSL's own Windows default is only writable by administrators.
+OSSL_DIR="C:/Program Files/Common Files/SSL"
 
 for c in git curl gpg make perl xz file "$CXX" "$CC" "$HOST-windres" "$HOST-ar"; do
 	command -v "$c" >/dev/null || { echo "missing: $c"; exit 1; }
@@ -61,7 +65,9 @@ if [ ! -f "$PREFIX/lib/libcrypto.a" ]; then
 		cd "$SRC/openssl-$OPENSSL_VER"
 		./Configure mingw64 CC="$CC" AR="$HOST-ar" RANLIB="$HOST-ranlib" RC="$HOST-windres" \
 			--prefix="$PREFIX" --libdir=lib no-shared no-module no-dso no-engine no-tests no-docs
-		make -j"$JOBS"
+		# Configure cannot take a Windows path here (the Linux perl treats C:/ as relative), so set the
+		# run-time directories when compiling. Nothing is loaded from ENGINESDIR or MODULESDIR (no-dso).
+		make -j"$JOBS" OPENSSLDIR="$OSSL_DIR" ENGINESDIR="$OSSL_DIR/engines-3" MODULESDIR="$OSSL_DIR/ossl-modules"
 		make install_sw
 	) > "$LOGS/openssl.log" 2>&1 || { tail -30 "$LOGS/openssl.log"; exit 1; }
 fi
@@ -114,6 +120,8 @@ mkdir -p "$OUT/contrib"
 cp "$SRC/i2pd/i2pd.exe" "$OUT/"
 # The same data files the official installer puts in %APPDATA%\i2pd
 cp -r "$SRC/i2pd/contrib/"{i2pd.conf,tunnels.conf,subscriptions.txt,certificates,tunnels.d,webconsole,torrents} "$OUT/contrib/"
+grep -aq "OPENSSLDIR: \"$OSSL_DIR\"" "$OUT/i2pd.exe" || { echo "FAILED: i2pd.exe does not use OPENSSLDIR $OSSL_DIR"; exit 1; }
+echo "OK: OpenSSL configuration folder is $OSSL_DIR"
 (cd "$OUT" && sha256sum i2pd.exe > SHA256SUMS)
 file "$OUT/i2pd.exe"
 cat "$OUT/SHA256SUMS"

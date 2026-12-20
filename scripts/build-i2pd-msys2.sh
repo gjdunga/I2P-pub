@@ -34,7 +34,7 @@ for c in git curl gpg make perl gcc g++ windres objdump cygpath sha256sum; do
 done
 # Another compiler on the PATH (Strawberry Perl, an older MinGW) would build against the wrong runtime.
 [ "$(command -v gcc)" = "$MP/bin/gcc" ] || die "gcc is $(command -v gcc), not MSYS2's $MP/bin/gcc"
-for l in libboost_filesystem-mt.a libboost_program_options-mt.a libboost_json-mt.a libboost_url-mt.a libz.a libminiupnpc.a; do
+for l in libboost_filesystem-mt.a libboost_program_options-mt.a libboost_json-mt.a libboost_url-mt.a libboost_charconv-mt.a libz.a libminiupnpc.a; do
 	[ -f "$MP/lib/$l" ] || die "missing $MP/lib/$l (install the packages listed at the top of this script)"
 done
 GCC_MAJOR="$(gcc -dumpversion | grep -oE '^[0-9]+')"
@@ -78,7 +78,7 @@ echo "OK: OpenSSL built"
 
 # Makefile.mingw links $(MINGW_PREFIX)/lib/{libboost_*-mt.a,libssl.a,libcrypto.a,libz.a}: give it one folder
 # holding the pinned OpenSSL next to MSYS2's Boost and zlib.
-for l in libboost_filesystem-mt.a libboost_program_options-mt.a libboost_json-mt.a libboost_url-mt.a libz.a; do
+for l in libboost_filesystem-mt.a libboost_program_options-mt.a libboost_json-mt.a libboost_url-mt.a libboost_charconv-mt.a libz.a; do
 	cp "$MP/lib/$l" "$PREFIX/lib/"
 done
 
@@ -92,10 +92,18 @@ fi
 # GCC is a native Windows program: hand it Windows paths. CPATH puts the pinned OpenSSL headers ahead of any
 # OpenSSL headers MSYS2 may have installed.
 WPREFIX="$(cygpath -m "$PREFIX")"
+# i2pd 3.0.0's Makefile.mingw link list, plus what current MSYS2 Boost needs: its static Boost.JSON calls into
+# Boost.Charconv, which uses GCC's quadmath. i2pd's development branch adds the same three (charconv after json
+# and url, then -lbcrypt and -lquadmath). Passing LDLIBS here changes only the link list, not the i2pd source.
+L="$WPREFIX/lib"
+I2PD_LDLIBS="-lminiupnpc $L/libboost_filesystem-mt.a $L/libboost_program_options-mt.a $L/libboost_json-mt.a"
+I2PD_LDLIBS+=" $L/libboost_url-mt.a $L/libboost_charconv-mt.a $L/libssl.a $L/libcrypto.a $L/libz.a"
+I2PD_LDLIBS+=" -lwsock32 -lws2_32 -liphlpapi -lcrypt32 -lgdi32 -lole32 -luuid -lpthread -lbcrypt -lquadmath"
 (
 	cd "$SRC/i2pd"
 	make clean
-	CPATH="$WPREFIX/include" make -j"$JOBS" DEBUG=no USE_UPNP=yes CXX="$LINK_CXX" MINGW_PREFIX="$WPREFIX" i2pd
+	CPATH="$WPREFIX/include" make -j"$JOBS" DEBUG=no USE_UPNP=yes CXX="$LINK_CXX" MINGW_PREFIX="$WPREFIX" \
+		LDLIBS="$I2PD_LDLIBS" i2pd
 ) > "$LOGS/i2pd.log" 2>&1 || { tail -30 "$LOGS/i2pd.log"; die "i2pd build, see $LOGS/i2pd.log"; }
 echo "OK: i2pd built"
 

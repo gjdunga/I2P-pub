@@ -90,6 +90,7 @@ If step 4 or 5 fails, the script exits with code 2: the Authenticode signature i
 |---|---|
 | `Gpg4win's gpg.exe was not found` | Install Gpg4win, or set `GPG_BIN` to the WSL path of `gpg.exe`. |
 | `no usable secret key for signing subkey` | Import the subkey (above). If you already did, the listing shows why: `#` means only the public part arrived; `e` in field 2 means expired. |
+| The Gpg4win or GnuPG installer stops with "PATH env variable too big" | The installer cannot add its folder to a very long PATH (seen on GitHub's Windows machines, rare on a PC). Shorten PATH under System Properties, Environment Variables, then run the installer again. |
 | `is not on a Windows drive` | WSL only: copy the exe to a Windows folder such as `/mnt/c/i2pd` and sign it there. |
 | `GPG_BIN is MSYS2's own gpg` | Point `GPG_BIN` at Gpg4win's `gpg.exe` (under `/c/Program Files...`), or leave it unset. |
 | `Wrong passphrase` three times | The Authenticode key passphrase, not the OpenPGP one. Nothing was changed. |

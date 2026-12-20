@@ -63,19 +63,34 @@ Object: the 64-bit `i2pd.exe` extracted from the installer, SHA-256 `6f501e1f462
 
 - Static analysis only. A dynamic run under Wine was attempted and was inconclusive: that Wine build crashed on its own startup (`wineboot`), before reaching i2pd.
 - The x64 binary was examined; the 32-bit and XP builds were only compared at the file level.
-- Byte-for-byte reproduction of the official binary was not attempted; it needs the same MSYS2 toolchain and library versions. Building your own from the signed tag (`scripts/build-i2pd-win64.sh`) sidesteps the question.
+- Byte-for-byte reproduction of the official binary was not attempted; it needs the same MSYS2 toolchain and library versions. Building your own from the signed tag (`scripts/build-i2pd-msys2.sh` or `scripts/build-i2pd-win64.sh`) sidesteps the question.
 
 ## How a local build differs from the official one
 
-| Aspect | Official 3.0.0 | `scripts/build-i2pd-win64.sh` on Ubuntu 24.04 |
-|---|---|---|
-| Toolchain | MSYS2, GCC 15/16 | Ubuntu MinGW-w64, GCC 13 (posix threads) |
-| C runtime | UCRT | msvcrt.dll |
-| UPnP | Built in (miniupnpc) | Not built |
-| Link | Plain | `--allow-multiple-definition` on GCC 13/14, a workaround for GCC bug 110572 (duplicate `std::type_info::operator==` with C++23 and static libstdc++), fixed in GCC 15 |
-| OpenSSL | as shipped by MSYS2 | 3.5.10, release signature checked against `C46ED3F2CBEFDA1FDAADA44264ED7B1DCCE71CB2` |
-| Boost | as shipped by MSYS2 | 1.92.0, SHA-256 pinned (same pin as i2pd's CI) |
-| PE flags | ASLR, DEP, high-entropy VA, GUI | the same |
-| Signature | none | Authenticode (self-signed) plus OpenPGP, see `scripts/sign-i2pd.sh` |
+| Aspect | Official 3.0.0 | `build-i2pd-msys2.sh` (native) | `build-i2pd-win64.sh` (WSL, Ubuntu 24.04) |
+|---|---|---|---|
+| Toolchain | MSYS2 UCRT64, GCC 15/16 | MSYS2 UCRT64, GCC as shipped by MSYS2 on the day (recorded in `BUILDINFO.txt`) | Ubuntu MinGW-w64, GCC 13 (posix threads) |
+| C runtime | UCRT | UCRT | msvcrt.dll |
+| UPnP | Built in (miniupnpc) | Built in (miniupnpc, static) | Not built |
+| Link | Plain | Plain; the GCC 110572 workaround only if GCC is older than 15 | `--allow-multiple-definition` on GCC 13/14, a workaround for GCC bug 110572 (duplicate `std::type_info::operator==` with C++23 and static libstdc++), fixed in GCC 15 |
+| OpenSSL | as shipped by MSYS2 | 3.5.10 LTS, built from source, release signature checked against `C46ED3F2CBEFDA1FDAADA44264ED7B1DCCE71CB2` | the same as native |
+| OpenSSL configuration folder | `/ucrt64/etc/ssl` (see below) | `C:/Program Files/Common Files/SSL`, checked by the script | the same as native |
+| Boost | as shipped by MSYS2 | as shipped by MSYS2 (version recorded in `BUILDINFO.txt`) | 1.92.0, SHA-256 pinned (same pin as i2pd's CI) |
+| PE flags | ASLR, DEP, high-entropy VA, GUI | the same, checked by the script | the same, checked by the script |
+| Signature | none | Authenticode (self-signed) plus OpenPGP, see `scripts/sign-i2pd.sh` | the same |
 
-The local build imports `IsDebuggerPresent`, which also comes from winpthreads (`thread.o`), not from i2pd.
+The WSL build imports `IsDebuggerPresent`, which also comes from winpthreads (`thread.o`), not from i2pd.
+
+MSYS2 now ships OpenSSL 4, so the native script builds OpenSSL itself rather than use MSYS2's: that keeps both routes on the same signed 3.5 LTS release, and lets it set the configuration folder.
+
+## OpenSSL configuration folder
+
+OpenSSL compiles in a folder where it looks for `openssl.cnf` (`OPENSSLDIR`), plus folders for engines and provider modules. libssl loads that configuration file at startup unless the program opts out, and i2pd does not opt out (there is no `OPENSSL_INIT_NO_LOAD_CONFIG` in its source). On Windows a path without a drive letter, such as `/ucrt64/etc/ssl`, is resolved on the drive of the current folder, so it means `C:\ucrt64\etc\ssl` when i2pd runs from drive C. By default any signed-in user can create a new folder in the root of drive C.
+
+This is the class of problem behind CVE-2019-1552, after which OpenSSL's own MinGW default became `C:/Program Files/Common Files/SSL`, a folder only administrators can write to. The builds here use that folder and check it in the finished exe.
+
+| Build | Embedded folders | Assessment |
+|---|---|---|
+| Official 3.0.0 | `OPENSSLDIR "/ucrt64/etc/ssl"`, `ENGINESDIR "/ucrt64/lib/engines-3"`, `MODULESDIR "/ucrt64/lib/ossl-modules"` | **Unverified hypothesis**: another local user who creates `C:\ucrt64\etc\ssl\openssl.cnf` can change i2pd's OpenSSL settings, and possibly have it load a provider DLL, which would run code as the user running i2pd. Falsifiers: Process Monitor shows no attempt by i2pd.exe to open `\ucrt64\etc\ssl\openssl.cnf`; or a planted configuration that names a provider module is ignored. Only matters on a PC with more than one Windows account. |
+| Earlier revision of `build-i2pd-win64.sh` | a folder inside the Linux build tree, without a drive letter | The same lookup on Windows, but OpenSSL was built with `no-dso`, `no-module` and `no-engine`, so a planted file could change settings but not load code. Fixed. |
+| Current scripts | `C:/Program Files/Common Files/SSL` | Writable only by administrators; no DLL loading either way. |

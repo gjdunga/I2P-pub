@@ -1,6 +1,6 @@
 # Prompt: build, stage and sign i2pd for Windows (Claude Code in WSL)
 
-Start Claude Code in WSL Ubuntu on the Windows PC and paste everything below the line. Before the first run, do the one-time Gpg4win setup in [docs/GPG4WIN.md](docs/GPG4WIN.md).
+This is the WSL route: i2pd is cross-compiled in WSL Ubuntu. Start Claude Code in WSL Ubuntu on the Windows PC and paste everything below the line. Before the first run, do the one-time Gpg4win setup in [docs/GPG4WIN.md](docs/GPG4WIN.md). For the native route (recommended), use [PROMPT-NATIVE.md](PROMPT-NATIVE.md) instead.
 
 ---
 
@@ -47,8 +47,8 @@ Run `~/I2P-pub/scripts/build-i2pd-win64.sh`. It builds in ~/i2pd-build and takes
 Tell me to run this in my own WSL terminal, with the WSL path of the folder from question 1:
 `~/I2P-pub/scripts/sign-i2pd.sh /mnt/c/i2pd/i2pd.exe`
 Tell me what to expect:
-- First run only: OpenSSL asks me twice to choose a passphrase for the new Authenticode key, which stays in ~/codesign in WSL.
-- osslsigncode asks for that passphrase ("Password:").
+- First run only: it asks me twice to choose a passphrase (8 or more characters) for the new Authenticode key, which stays in ~/codesign in WSL.
+- Later runs: it asks for that passphrase once, with three tries.
 - Gpg4win opens its own passphrase window on the Windows desktop for my OpenPGP key. It can open behind other windows.
 - Exit code 0: both signatures made and checked. 1: it stopped before changing the exe and says why. 2: Authenticode is done but the OpenPGP step failed; I fix the cause and run it again.
 Then wait until I say I am done.

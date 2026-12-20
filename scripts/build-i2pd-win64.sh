@@ -28,7 +28,7 @@ BOOST_SHA256=ea7b982002cc9dfbe59b0b217b206f470dc75f3de0bb2973d844118934d82411  #
 # create. OpenSSL's own Windows default is only writable by administrators.
 OSSL_DIR="C:/Program Files/Common Files/SSL"
 
-for c in git curl gpg make perl xz file "$CXX" "$CC" "$HOST-windres" "$HOST-ar"; do
+for c in git curl gpg make perl xz file "$CXX" "$CC" "$HOST-windres" "$HOST-ar" "$HOST-objdump"; do
 	command -v "$c" >/dev/null || { echo "missing: $c"; exit 1; }
 done
 [ -f "/usr/$HOST/lib/libz.a" ] || { echo "missing: libz-mingw-w64-dev"; exit 1; }
@@ -114,14 +114,27 @@ fi
 ) > "$LOGS/i2pd.log" 2>&1 || { tail -30 "$LOGS/i2pd.log"; exit 1; }
 echo "OK: i2pd built"
 
+echo "### checks"
+EXE="$SRC/i2pd/i2pd.exe"
+# Static build: only Windows system DLLs (msvcrt.dll included).
+DLLS="$("$HOST-objdump" -p "$EXE" | awk '/DLL Name:/ { print $3 }')"
+echo "Imports: $(echo "$DLLS" | tr '\n' ' ')"
+if echo "$DLLS" | grep -iqE '^(lib|zlib|boost|miniupnpc)'; then echo "FAILED: i2pd.exe depends on non-system DLLs"; exit 1; fi
+echo "OK: only Windows system DLLs"
+DLLCHAR="$("$HOST-objdump" -p "$EXE" | awk '/^DllCharacteristics/ { print $2 }')"
+for bit in 20:high-entropy-VA 40:ASLR 100:DEP; do
+	(( 0x$DLLCHAR & 0x${bit%%:*} )) || { echo "FAILED: ${bit#*:} is not enabled (DllCharacteristics $DLLCHAR)"; exit 1; }
+done
+echo "OK: ASLR, DEP and high-entropy VA enabled"
+grep -aq "OPENSSLDIR: \"$OSSL_DIR\"" "$EXE" || { echo "FAILED: i2pd.exe does not use OPENSSLDIR $OSSL_DIR"; exit 1; }
+echo "OK: OpenSSL configuration folder is $OSSL_DIR"
+
 echo "### output"
 rm -rf "$OUT"
 mkdir -p "$OUT/contrib"
-cp "$SRC/i2pd/i2pd.exe" "$OUT/"
+cp "$EXE" "$OUT/"
 # The same data files the official installer puts in %APPDATA%\i2pd
 cp -r "$SRC/i2pd/contrib/"{i2pd.conf,tunnels.conf,subscriptions.txt,certificates,tunnels.d,webconsole,torrents} "$OUT/contrib/"
-grep -aq "OPENSSLDIR: \"$OSSL_DIR\"" "$OUT/i2pd.exe" || { echo "FAILED: i2pd.exe does not use OPENSSLDIR $OSSL_DIR"; exit 1; }
-echo "OK: OpenSSL configuration folder is $OSSL_DIR"
 (cd "$OUT" && sha256sum i2pd.exe > SHA256SUMS)
 file "$OUT/i2pd.exe"
 cat "$OUT/SHA256SUMS"

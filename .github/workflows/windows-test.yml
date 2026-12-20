@@ -38,7 +38,7 @@ jobs:
           retention-days: 1
 
   native:
-    name: Native build and signing (MSYS2 UCRT64, Gpg4win)
+    name: Native build and signing (MSYS2 UCRT64, Gpg4win's GnuPG)
     runs-on: windows-latest
     timeout-minutes: 75
     defaults:
@@ -54,9 +54,25 @@ jobs:
             base-devel git perl gnupg openssl
             mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-boost mingw-w64-ucrt-x86_64-miniupnpc
             mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-osslsigncode
-      - name: Install Gpg4win
+      # GnuPG for Windows is the GnuPG part of Gpg4win 5: the same gpg.exe, installed to the same folder, and the
+      # only part sign-i2pd.sh uses. The full Gpg4win 5.1.2 installer hung in silent mode here, inside its bundled
+      # GnuPG installer, so this installs GnuPG on its own and prints any stuck window if it hangs too.
+      - name: Install GnuPG for Windows (Gpg4win's GnuPG)
         shell: pwsh
-        run: choco install gpg4win -y --no-progress
+        timeout-minutes: 12
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Start-Process choco -ArgumentList 'install', 'gnupg', '-y', '--no-progress' -NoNewWindow -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(480000)) {
+            Get-Process | Where-Object { $_.MainWindowTitle } | Format-Table Id, ProcessName, MainWindowTitle -AutoSize
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'gnupg|gpg|choco' } | Format-List ProcessId, ParentProcessId, Name, CommandLine
+            throw 'GnuPG install did not finish in 8 minutes'
+          }
+          if ($p.ExitCode -ne 0) { throw "choco exit code $($p.ExitCode)" }
+          $g = 'C:\Program Files\GnuPG\bin\gpg.exe'
+          if (-not (Test-Path $g)) { $g = 'C:\Program Files (x86)\GnuPG\bin\gpg.exe' }
+          & $g --version
       - name: Build
         run: |
           set -euo pipefail
@@ -64,7 +80,8 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: tail -n 60 "$(cygpath -u "$RUNNER_TEMP")"/i2pd-build/logs/*.log || true
-      - name: Throwaway OpenPGP test key in Gpg4win
+      - name: Throwaway OpenPGP test key in Windows GnuPG
+        timeout-minutes: 5
         run: |
           set -euo pipefail
           G="$(cygpath -u 'C:\Program Files\GnuPG\bin\gpg.exe')"
@@ -78,6 +95,7 @@ jobs:
           echo "CI_SUBKEY=$SUB" >> "$GITHUB_ENV"
           echo "test subkey $SUB"
       - name: Sign (first run, then second run, then wrong passphrase)
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           W=/c/i2pd-ci
@@ -100,8 +118,9 @@ jobs:
           GNUPGHOME="$T" gpg --status-fd 1 --verify /c/i2pd-ci/i2pd.exe.asc /c/i2pd-ci/i2pd.exe 2>/dev/null | grep -E "VALIDSIG [0-9A-F]*$CI_SUBKEY "
           (cd /c/i2pd-ci && sha256sum -c SHA256SUMS)
           cat "$(cygpath -u "$RUNNER_TEMP")/i2pd-build/out/BUILDINFO.txt"
-      - name: Windows checks (Authenticode after trusting the test certificate, Gpg4win verify)
+      - name: Windows checks (Authenticode after trusting the test certificate, Windows gpg.exe verify)
         shell: pwsh
+        timeout-minutes: 5
         run: |
           Import-Certificate -FilePath C:\i2pd-ci\codesign.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
           $s = Get-AuthenticodeSignature C:\i2pd-ci\i2pd.exe

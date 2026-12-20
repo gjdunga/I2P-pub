@@ -30,7 +30,7 @@ Both produce a 64-bit (x86-64) Windows exe, statically linked, with ASLR, DEP an
 | [docs/GPG4WIN.md](docs/GPG4WIN.md) | Gpg4win setup: install, put only the signing subkey into Kleopatra, verify, troubleshoot. |
 | [docs/REVIEW.md](docs/REVIEW.md) | Review of the i2pd 3.0.0 source, the official installer and its 64-bit binary. |
 | [docs/TESTING.md](docs/TESTING.md) | What was tested, how, and what still needs your machine. |
-| [.github/workflows/windows-test.yml](.github/workflows/windows-test.yml) | CI: builds both ways, signs on a Windows runner with Gpg4win and a throwaway key, checks the signatures, starts both exes. |
+| [.github/workflows/windows-test.yml](.github/workflows/windows-test.yml) | CI: builds both ways, signs on a Windows runner with Gpg4win's GnuPG and a throwaway key, checks the signatures, starts both exes. |
 | [tools/](tools/) | Read-only analysis scripts behind the review. |
 
 ## How the pieces fit

@@ -57,9 +57,11 @@ The test key had the same shape as the real one: a certify-only Ed25519 primary 
 [`.github/workflows/windows-test.yml`](../.github/workflows/windows-test.yml) runs on every push that changes the scripts:
 
 - **cross**: `build-i2pd-win64.sh` on Ubuntu 24.04, as in WSL.
-- **native**: `build-i2pd-msys2.sh` in MSYS2 UCRT64 on Windows Server, then `sign-i2pd.sh` with the real Gpg4win (installed from Chocolatey) and a throwaway OpenPGP key made for the run: first run, second run, and a wrong passphrase that must leave the exe unchanged. Then an independent check with MSYS2's gpg and only the public key, `sha256sum -c`, and on the Windows side `Get-AuthenticodeSignature` (after trusting the throwaway certificate on that machine) and Gpg4win's `--verify`.
+- **native**: `build-i2pd-msys2.sh` in MSYS2 UCRT64 on Windows Server, then `sign-i2pd.sh` with GnuPG for Windows, the GnuPG part of Gpg4win 5 (the same `gpg.exe` in the same folder, the only part the script uses), and a throwaway OpenPGP key made for the run: first run, second run, and a wrong passphrase that must leave the exe unchanged. Then an independent check with MSYS2's gpg and only the public key, `sha256sum -c`, and on the Windows side `Get-AuthenticodeSignature` (after trusting the throwaway certificate on that machine) and Gpg4win's `--verify`.
 - **smoke**: starts both exes on Windows with a fresh data folder and waits for the web console on 127.0.0.1 to answer.
 
 CI_RESULTS_PLACEHOLDER
 
-What CI cannot show: Windows Defender's reaction on your PC, Gpg4win's passphrase window (CI uses a key without a passphrase), and your real key as it is set up in Kleopatra. The prompts' verification steps cover those on the real machine.
+The full Gpg4win 5.1.2 installer hung in silent mode on the CI machine, inside the GnuPG installer it bundles (cancelled after 17 minutes), which is why CI installs GnuPG for Windows on its own.
+
+What CI cannot show: Kleopatra, Windows Defender's reaction on your PC, Gpg4win's passphrase window (CI uses a key without a passphrase), and your real key as it is set up in Kleopatra. The prompts' verification steps cover those on the real machine.

@@ -1,0 +1,13 @@
+# Never commit secrets: signing keys, key stores, exported OpenPGP secret keys.
+*.key
+*.pem
+*.p12
+*.pfx
+*secret*.asc
+codesign/
+signing-subkey.asc
+
+# Build output
+i2pd-build/
+*.exe
+*.exe.signed

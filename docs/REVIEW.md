@@ -72,7 +72,7 @@ Object: the 64-bit `i2pd.exe` extracted from the installer, SHA-256 `6f501e1f462
 | Toolchain | MSYS2 UCRT64, GCC 15/16 | MSYS2 UCRT64, GCC as shipped by MSYS2 on the day (recorded in `BUILDINFO.txt`) | Ubuntu MinGW-w64, GCC 13 (posix threads) |
 | C runtime | UCRT | UCRT | msvcrt.dll |
 | UPnP | Built in (miniupnpc) | Built in (miniupnpc, static) | Not built |
-| Link | Plain | Plain; the GCC 110572 workaround only if GCC is older than 15 | `--allow-multiple-definition` on GCC 13/14, a workaround for GCC bug 110572 (duplicate `std::type_info::operator==` with C++23 and static libstdc++), fixed in GCC 15 |
+| Link | Plain | i2pd's link list plus Boost.Charconv, `-lbcrypt` and `-lquadmath`, which current MSYS2 Boost needs (as on i2pd's development branch); the GCC 110572 workaround only if GCC is older than 15 | `--allow-multiple-definition` on GCC 13/14, a workaround for GCC bug 110572 (duplicate `std::type_info::operator==` with C++23 and static libstdc++), fixed in GCC 15 |
 | OpenSSL | as shipped by MSYS2 | 3.5.10 LTS, built from source, release signature checked against `C46ED3F2CBEFDA1FDAADA44264ED7B1DCCE71CB2` | the same as native |
 | OpenSSL configuration folder | `/ucrt64/etc/ssl` (see below) | `C:/Program Files/Common Files/SSL`, checked by the script | the same as native |
 | Boost | as shipped by MSYS2 | as shipped by MSYS2 (version recorded in `BUILDINFO.txt`) | 1.92.0, SHA-256 pinned (same pin as i2pd's CI) |

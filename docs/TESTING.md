@@ -10,7 +10,9 @@ Not tested: Ubuntu releases other than 24.04. Wine on Ubuntu 24.04 crashed on it
 
 ## build-i2pd-msys2.sh (native route)
 
-Tested only in CI on a GitHub Windows machine (below), with the MSYS2 packages current on the day of the run. It checks its own output: no DLL imports outside Windows system DLLs (static Boost, OpenSSL, zlib and miniupnpc), ASLR, DEP and high-entropy VA set, and the OpenSSL configuration folder as above.
+Tested only in CI on a GitHub Windows machine (below), with the MSYS2 packages current on the day of the run (GCC 16.2.0, Boost 1.93.0, miniupnpc 2.3.5, zlib 1.4). It checks its own output: no DLL imports outside Windows system DLLs (static Boost, OpenSSL, zlib and miniupnpc), ASLR, DEP and high-entropy VA set, and the OpenSSL configuration folder as above.
+
+The first CI build failed at the link: MSYS2's static Boost 1.93 Boost.JSON calls into Boost.Charconv, which i2pd 3.0.0's `Makefile.mingw` does not link. The script now passes the makefile's link list on the `make` command line with `libboost_charconv-mt.a`, `-lbcrypt` and `-lquadmath` added, as i2pd's development branch does. A future MSYS2 Boost could need another change of this kind; the build then stops at the link with an error, it does not produce a different exe silently.
 
 ## sign-i2pd.sh
 
@@ -57,11 +59,25 @@ The test key had the same shape as the real one: a certify-only Ed25519 primary 
 [`.github/workflows/windows-test.yml`](../.github/workflows/windows-test.yml) runs on every push that changes the scripts:
 
 - **cross**: `build-i2pd-win64.sh` on Ubuntu 24.04, as in WSL.
-- **native**: `build-i2pd-msys2.sh` in MSYS2 UCRT64 on Windows Server, then `sign-i2pd.sh` with GnuPG for Windows, the GnuPG part of Gpg4win 5 (the same `gpg.exe` in the same folder, the only part the script uses), and a throwaway OpenPGP key made for the run: first run, second run, and a wrong passphrase that must leave the exe unchanged. Then an independent check with MSYS2's gpg and only the public key, `sha256sum -c`, and on the Windows side `Get-AuthenticodeSignature` (after trusting the throwaway certificate on that machine) and Gpg4win's `--verify`.
+- **native**: `build-i2pd-msys2.sh` in MSYS2 UCRT64 on Windows Server, then `sign-i2pd.sh` with GnuPG for Windows, the GnuPG part of Gpg4win 5 (the same `gpg.exe` in the same folder, the only part the script uses), and a throwaway OpenPGP key made for the run: first run, second run, and a wrong passphrase that must leave the exe unchanged. Then an independent check with MSYS2's gpg and only the public key, `sha256sum -c`, and on the Windows side `Get-AuthenticodeSignature` (after trusting the throwaway certificate on that machine) and gpg.exe's `--verify`.
 - **smoke**: starts both exes on Windows with a fresh data folder and waits for the web console on 127.0.0.1 to answer.
 
-CI_RESULTS_PLACEHOLDER
+Result of [run 50596173731](https://github.com/gjdunga/I2P-pub/actions/runs/50596173731) (Windows Server 2025, 2026-12-20), all three jobs passed:
 
-The full Gpg4win 5.1.2 installer hung in silent mode on the CI machine, inside the GnuPG installer it bundles (cancelled after 17 minutes), which is why CI installs GnuPG for Windows on its own.
+| Check | Result |
+|---|---|
+| Cross build: tag and OpenSSL signatures, Boost checksum, static, hardened, OpenSSL folder | pass |
+| Native build: tag and OpenSSL signatures, static (imports only Windows system DLLs and the UCRT `api-ms-win-crt-*` set), hardened, OpenSSL folder | pass |
+| Signing, first run: certificate created in `%USERPROFILE%\codesign`, Authenticode with DigiCert timestamp verified, `.asc` verified by gpg.exe 2.5.21 | pass |
+| Signing, second run | pass; one Authenticode signature (replaced, not nested) |
+| Wrong passphrase | exit 1, "Wrong passphrase.", exe unchanged |
+| MSYS2's gpg with only the public key: `VALIDSIG` by the test subkey; `sha256sum -c` | pass |
+| `Get-AuthenticodeSignature` after trusting the test certificate | Valid, timestamped by DigiCert |
+| gpg.exe `--verify` from PowerShell | Good signature |
+| Smoke test: each exe started with a fresh data folder | both answered on their web console port and logged `i2pd v3.0.0 (0.9.71) starting` |
+
+Two problems found on the way, both fixed: the link error above, and the timestamp check. osslsigncode for Windows has no default CA bundle, so it could not verify DigiCert's timestamp signature, though the Authenticode signature itself was fine. The signing script now passes the public CA bundle (`-TSA-CAfile`) on both platforms and checks that the file exists before it touches the exe.
+
+The full Gpg4win 5.1.2 installer hung in silent mode on the CI machine (cancelled after 17 minutes). The cause, read from the stuck window: its bundled GnuPG installer stops on a dialog "PATH env variable too big", because GitHub's machines have a very long PATH. Silent mode cannot dismiss that dialog. CI therefore installs GnuPG for Windows on its own and, when the same dialog appears, unpacks the installer instead, after checking its Authenticode signature (g10 Code GmbH). On a PC with a normal PATH the interactive installer is not affected; [docs/GPG4WIN.md](GPG4WIN.md) has the fix if it is.
 
 What CI cannot show: Kleopatra, Windows Defender's reaction on your PC, Gpg4win's passphrase window (CI uses a key without a passphrase), and your real key as it is set up in Kleopatra. The prompts' verification steps cover those on the real machine.
